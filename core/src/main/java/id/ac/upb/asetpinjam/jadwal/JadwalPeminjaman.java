@@ -1,6 +1,11 @@
 package id.ac.upb.asetpinjam.jadwal;
 
+import id.ac.upb.asetpinjam.exception.KuotaHabisException;
+import id.ac.upb.asetpinjam.exception.PeminjamanBentrokException;
+import id.ac.upb.asetpinjam.model.JenisAset;
 import id.ac.upb.asetpinjam.model.Peminjaman;
+import id.ac.upb.asetpinjam.model.StatusPeminjaman;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -42,6 +47,10 @@ public class JadwalPeminjaman {
     public boolean bentrok(Peminjaman baru) {
         String kodeBaru = baru.getAset().getKode();
         for (Peminjaman lama : daftar) {
+            if (lama.getStatus() == StatusPeminjaman.DITOLAK
+                    || lama.getStatus() == StatusPeminjaman.DIBATALKAN) {
+                continue;
+            }
             if (lama.getAset().getKode().equals(kodeBaru)) {
                 boolean tumpangTindih = baru.getMulai().isBefore(lama.getSelesai())
                         && baru.getSelesai().isAfter(lama.getMulai());
@@ -81,6 +90,25 @@ public class JadwalPeminjaman {
      * aktif (status DISETUJUI atau DIPINJAM) dan mengajukan laptop lagi: KuotaHabisException.
      */
     public void ajukan(Peminjaman baru) {
-        throw new UnsupportedOperationException("TODO minggu 9: ajukan");
+        if (baru.getAset().getJenis() == JenisAset.LAPTOP) {
+            String idPeminjam = baru.getPeminjam().id();
+            long jumlahAktif = daftar.stream()
+                    .filter(p -> p.getAset().getJenis() == JenisAset.LAPTOP)
+                    .filter(p -> p.getPeminjam().id().equals(idPeminjam))
+                    .filter(p -> p.getStatus() == StatusPeminjaman.DISETUJUI
+                            || p.getStatus() == StatusPeminjaman.DIPINJAM)
+                    .count();
+            if (jumlahAktif >= kuotaLaptop) {
+                throw new KuotaHabisException(idPeminjam, kuotaLaptop);
+            }
+        }
+
+        if (bentrok(baru)) {
+            throw new PeminjamanBentrokException(baru.getAset().getKode());
+        }
+
+        tambah(baru);
     }
+
+
 }
